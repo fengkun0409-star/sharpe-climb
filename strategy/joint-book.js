@@ -83,21 +83,24 @@ function forecast(vol) {
   // The speed is regressed from the prefix and shrunk by 2 standard errors, so absent reversion means no overlay.
   // The alpha is the speed averaged over the holding horizon (the deviation decays as it reverts), capped per
   // symbol at a fixed share of its own hourly volatility, so quiet symbols are not given a loud symbol's alpha.
-  const { n, r, iv, beta, mv, ok } = vol, dev = new Float64Array(M);
-  const decay = Math.exp(-1 / 72);
-  let sxy = 0, sxx = 0, syy = 0, cnt = 0;
+  const { n, r, iv, beta, mv, ok } = vol, dev = new Float64Array(M), sums = [0, 0, 0, 0];
+  const fade = Math.exp(-1 / 72), each = [...beta.keys()];
   for (let t = 0; t < n; t++) {
     if (!ok[t]) continue;
-    const row = t * M;
-    let num = 0, den = 1 / mv[t];
-    for (let i = 0; i < M; i++) { const w = beta[i] / iv[row + i]; num += w * r[row + i]; den += w * beta[i]; }
+    const base = t * M;
+    // The hour's market move, precision-weighted across symbols against its prior variance 1 / mv[t].
+    const [num, den] = each.reduce(([a, b], i) => {
+      const w = beta[i] / iv[base + i];
+      return [a + w * r[base + i], b + w * beta[i]];
+    }, [0, 1 / mv[t]]);
     const f = num / den;
-    for (let i = 0; i < M; i++) {
-      const e = r[row + i] - beta[i] * f, w = 1 / iv[row + i];
-      if (t > 24) { sxy += w * dev[i] * e; sxx += w * dev[i] * dev[i]; syy += w * e * e; cnt++; }
-      dev[i] = decay * dev[i] + e;
-    }
+    each.forEach((i) => {
+      const e = r[base + i] - beta[i] * f, w = 1 / iv[base + i];
+      if (t > 24) { sums[0] += w * dev[i] * e; sums[1] += w * dev[i] * dev[i]; sums[2] += w * e * e; sums[3]++; }
+      dev[i] = fade * dev[i] + e;
+    });
   }
+  const [sxy, sxx, syy, cnt] = sums;
   const slope = sxx > 0 ? sxy / sxx : 0;
   const se = sxx > 0 && cnt > 10 ? Math.sqrt(Math.max(0, (syy - slope * sxy) / cnt) / sxx) : 1;
   const speed = Math.max(0, Math.min(0.006, -slope - 2 * se));
