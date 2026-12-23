@@ -12,11 +12,11 @@ const M = SYMBOLS.length;
 const WARMUP = 168;
 const WINDOW = 504; // scored hours
 const EVERY = 12; // hours between two decisions, besides the switches of the stress regime
-const AVERSION = 28; // risk aversion per unit of hourly variance
-const REFERENCE = 55; // the same for the reference book, which keeps the result closer to it than an even share would
+const AVERSION = 8; // risk aversion per unit of hourly variance
+const REFERENCE = 75; // the same for the reference book, which keeps the result closer to it than an even share would
 const HOLD = 55; // hours over which a trade has to earn its cost, growing with the cube root of the prefix
 const WIND_DOWN = 100; // hours before the end from which trades have less and less time to pay
-const STRESS_HOLD = 0.28;
+const STRESS_HOLD = 0.15;
 const STRESS_AVERSION = 1.3;
 const GROSS_BONUS = 7.5e-5; // per hour and unit of gross: fills the book where it adds least risk
 const LONG_RUN = 0.75; // weight of the long-run variance against the current one in the variance ahead
@@ -103,12 +103,14 @@ function forecast(vol) {
   const [sxy, sxx, syy, cnt] = sums;
   const slope = sxx > 0 ? sxy / sxx : 0;
   const se = sxx > 0 && cnt > 10 ? Math.sqrt(Math.max(0, (syy - slope * sxy) / cnt) / sxx) : 1;
-  const speed = Math.max(0, Math.min(0.006, -slope - 2 * se));
+  const speed = Math.max(0, Math.min(0.006, slope - 2.5 * se));
   const k = speed > 0 ? speed * (1 - Math.exp(-speed * HOLD)) / (speed * HOLD) : 0;
   for (let i = 0; i < M; i++) {
     const cap = 0.035 * sqrt(vol.own[i]);
-    drift[i] += Math.max(-cap, Math.min(cap, -k * dev[i]));
+    drift[i] += Math.max(-cap, Math.min(cap, k * dev[i]));
   }
+  { let num=0,den=0; for(let i=0;i<M;i++){const w=1/vol.own[i]; num+=w*vol.beta[i]*drift[i]; den+=w*vol.beta[i]*vol.beta[i];}
+    const c=num/den; for(let i=0;i<M;i++) drift[i] += (2-1)*vol.beta[i]*c; }
   return { drift, link: pair.link };
 }
 
