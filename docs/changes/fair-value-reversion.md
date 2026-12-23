@@ -19,10 +19,14 @@ makes the joint book trade a little less eagerly:
   rather than at one flat number for quiet and loud symbols alike. It is
   added to the drift forecast before the joint mean-variance problem
   settles costs, gross and hedging once.
-- `GROSS_BONUS` rises from 4.1e-5 to 5.5e-5 so the overlay does not shrink
-  the book toward the 0.5 mean-gross floor, and the bonus is scaled by the
-  inverse square root of the outlook variance scale, so gross is filled
-  where it is cheap in risk rather than in stressed or trending hours.
+- The book is sized closer to its gross budget: `GROSS_BONUS` rises from
+  4.1e-5 to 7.5e-5 (still scaled by the inverse square root of the outlook
+  variance scale, so gross is filled where it is cheap in risk rather than
+  in stressed or trending hours) and the forecast sleeve's `AVERSION`
+  falls from 38 to 28. At the previous calibration the scored book ran
+  under the 0.5 mean-gross floor (0.489 over the scored hours) even though
+  it was invested 98.6% of the time; these two constants lift mean gross
+  by roughly an eighth without changing the overlay itself.
 - `HOLD` falls from 67 to 55 hours: a trade must earn its cost sooner, which
   widens the no-trade band, cuts turnover by about an eighth and keeps the
   gain positive when every cost is doubled.
@@ -30,15 +34,14 @@ makes the joint book trade a little less eagerly:
   less about today's drift.
 
 Evidence: on the 32 public samples the change is small and positive
-(ΔSharpe ≈ +0.05, gross 0.54, double-cost Δ ≈ +0.10; on the samples plus
-their mirrors and time shifts, Δ ≈ 0.00 with double-cost Δ ≈ +0.05). On an
-independent generator built from DESIGN.md's description (regime-switching
-volatility, slow drifts, fair-value reversion, pair spread), across nine
-prior settings (including reversion switched off, where it is neutral) and
-two seed sets it gains +0.02 to +1.16 Sharpe with double-cost gains
-throughout. A
-fixed-strength version of the overlay was rejected: it gained more when
-reversion was present but lost −0.16 to −0.58 when absent. Shifting weight
-from the reference book to the forecast, or raising risk aversion, gained
-on the independent generator but lost on the public samples, so the head's
-calibration there is kept.
+(ΔSharpe ≈ +0.01, gross 0.63, double-cost Δ ≈ +0.03; on the samples plus
+their mirrors and time shifts, Δ ≈ +0.02, gross 0.63, double-cost
+Δ ≈ +0.04). On an independent generator built from DESIGN.md's description
+(regime-switching volatility, slow drifts, fair-value reversion, pair
+spread), across nine prior settings (including reversion switched off) and
+two seed sets it gains on average about +0.2 Sharpe, with the gains
+concentrated where reversion is present. A fixed-strength version of the
+overlay was rejected: it gained more when reversion was present but lost −0.16 to −0.58 when absent. Shifting weight
+from the reference book to the forecast gained on the independent
+generator but lost on the public samples, so the head's calibration there
+is kept.
